@@ -7,6 +7,7 @@ import com.lagradost.cloudstream3.plugins.Plugin
 import fr.m6plus.settings.M6SettingsFragment
 import fr.m6plus.cast.M6NativeCastAction
 import fr.m6plus.cast.M6DirectCastAction
+import fr.m6plus.cast.M6PhoneRelayCastAction
 
 @CloudstreamPlugin
 class M6PlusPlugin : Plugin() {
@@ -16,6 +17,7 @@ class M6PlusPlugin : Plugin() {
         registerMainAPI(M6PlusProvider())
         registerVideoClickAction(M6NativeCastAction())
         registerVideoClickAction(M6DirectCastAction())
+        registerVideoClickAction(M6PhoneRelayCastAction())
         openSettings = { settingsContext ->
             (settingsContext as? AppCompatActivity)?.let { activity ->
                 if (activity.supportFragmentManager.findFragmentByTag("m6plus_settings") == null) {

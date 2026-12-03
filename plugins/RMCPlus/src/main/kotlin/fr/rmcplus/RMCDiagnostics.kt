@@ -13,6 +13,7 @@ internal object RMCDiagnostics {
         FETCH("Fetch manifest"),
         REWRITE("Prepare relayed manifest"),
         READY("Relay link ready"),
+        MEDIA_RELAY_ON("Video relayed through the phone"),
         DIRECT("Unprotected stream sent without relay"),
         UNSUPPORTED("Widevine HLS replay cannot be relayed"),
         LOAD_SENT("Playback command sent"),
@@ -20,6 +21,7 @@ internal object RMCDiagnostics {
         MANIFEST("Manifest requested by TV"),
         LICENSE("License requested by TV"),
         LICENSE_OK("License sent to TV"),
+        MEDIA_RELAYED("Video sent to TV"),
         LICENSE_FAILED("License request failed"),
         PEER_REJECTED("Relay connection rejected: unexpected device"),
         STOPPED("Relay stopped")
@@ -29,6 +31,9 @@ internal object RMCDiagnostics {
     @Synchronized fun record(event: Cast) { stage = event; record("[Cast] ${event.label}") }
     @Synchronized fun failed(): String = stage.name.also { record("[Cast] Failed at stage $it") }
     fun rejected(status: Int) = record("[Cast] Command rejected (code $status)")
+    /** A relayed segment the CDN refused ([status]) or that could not be fetched (null). */
+    fun mediaFailed(status: Int?) =
+        record("[Cast] Relay video segment: failed" + if (status == null) " (network)" else " (HTTP $status)")
     @Synchronized fun record(event: String) {
         if (entries.size == 100) entries.removeFirst()
         entries.addLast("[${SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.ROOT).format(Date())}] $event")

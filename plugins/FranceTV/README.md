@@ -26,6 +26,9 @@ The episode menu offers one action:
 | Action | Usage |
 | --- | --- |
 | **france.tv direct Chromecast (relay)** | Connect using CloudStream's Cast button first. Keep the app open and the phone on the TV's network. For protected replays, the phone relays the manifest and licenses while the TV downloads video segments directly. Unprotected replays are sent to the TV as is. |
+| **france.tv Chromecast (video via phone)** | The phone also downloads the video segments and sends them to the TV. Use it when the direct action loads but never plays, for example on a hotel TV on its own network. Protected replays only. |
+
+**Video via phone** is for a TV the CDN refuses although the phone plays: a CDN can bind its links to the address that resolved them, and a TV that reaches the internet through another address does not share it. It costs the phone's bandwidth and battery, and the phone must stay on with CloudStream open.
 
 CloudStream's standard **Cast episode** and **Cast mirror** actions also receive relay links for protected replays. Some versions have an episode-index bug on later seasons. The [upstream fix](https://github.com/recloudstream/cloudstream/pull/3275) ships in the [CloudStream pre-release](https://github.com/recloudstream/cloudstream/releases/tag/pre-release). The plugin's direct action works independently of that host bug.
 

@@ -50,7 +50,8 @@ internal class NovoCastManager(private val context: Context) {
         stop()
     }
 
-    suspend fun link(stream: NovoStream): String {
+    /** With [relayMedia], the TV fetches video segments from the phone instead of the CDN. */
+    suspend fun link(stream: NovoStream, relayMedia: Boolean = false): String {
         val license = checkNotNull(stream.license) { "Unprotected NOVO19 streams do not need the relay." }
         val address = withContext(Dispatchers.Main) {
             observe()
@@ -80,7 +81,7 @@ internal class NovoCastManager(private val context: Context) {
                     relay = NovoCastRelay(local, address, onEvict = NovoRuntime::forgetPlaybackLink)
                     peer = address
                 }
-                relay!!.add(xml, origin, NovoCastLicense(license)::request)
+                relay!!.add(xml, origin, relayMedia, NovoCastLicense(license)::request)
             }
         }
     }

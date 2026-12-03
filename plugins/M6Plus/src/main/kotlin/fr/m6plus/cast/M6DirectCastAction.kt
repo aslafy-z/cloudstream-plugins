@@ -14,9 +14,22 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Sends LOAD explicitly, independently of the host's cached links and Cast launch helper. */
-class M6DirectCastAction : VideoClickAction() {
-    override val name = txt("M6+ direct Chromecast (relay)")
+/** The TV fetches video segments from the CDN; the phone relays the manifest and licenses. */
+class M6DirectCastAction : M6CastAction(relayMedia = false, "M6+ direct Chromecast (relay)")
+
+/**
+ * The TV fetches video segments from the phone too, for a TV the CDN refuses although the phone
+ * plays: a CDN can bind its links to the address that resolved them, which a TV on another
+ * network (a hotel's) does not share.
+ */
+class M6PhoneRelayCastAction : M6CastAction(relayMedia = true, "M6+ Chromecast (video via phone)")
+
+/**
+ * Sends LOAD explicitly, independently of the host's cached links and Cast launch helper.
+ * CloudStream identifies an action by its class, so each variant is a subclass.
+ */
+abstract class M6CastAction(private val relayMedia: Boolean, label: String) : VideoClickAction() {
+    override val name = txt(label)
     override fun shouldShow(context: Context?, video: ResultEpisode?): Boolean = context != null && video?.apiName == "M6+"
 
     override suspend fun runAction(context: Context?, video: ResultEpisode, result: LinkLoadingResult, index: Int?) {
@@ -31,7 +44,7 @@ class M6DirectCastAction : VideoClickAction() {
         try {
             M6Diagnostics.record(M6Diagnostics.Event.PREPARING)
             val playback = withContext(Dispatchers.IO) { M6Runtime.playback.resolve(video.data) }
-            val url = M6Runtime.cast.link(video.data, playback.manifest)
+            val url = M6Runtime.cast.link(video.data, playback.manifest, relayMedia)
             withContext(Dispatchers.Main) {
                 check(CastContext.getSharedInstance(activity).sessionManager.currentCastSession === session) {
                     "The Chromecast session has changed."

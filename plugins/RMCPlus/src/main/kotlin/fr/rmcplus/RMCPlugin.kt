@@ -40,7 +40,8 @@ internal object RMCRuntime {
     }
 
     /** Unprotected streams need no headers, so the TV loads them as-is. */
-    suspend fun castUrl(stream: RMCStream): String = if (RMCCastRoute.relayed(stream)) cast.link(stream)
+    suspend fun castUrl(stream: RMCStream, relayMedia: Boolean = false): String =
+        if (RMCCastRoute.relayed(stream)) cast.link(stream, relayMedia)
         else stream.url.also { RMCDiagnostics.record(RMCDiagnostics.Cast.DIRECT) }
 
     fun stopCast() {
@@ -73,6 +74,7 @@ class RMCPlusPlugin : Plugin() {
         RMCRuntime.init(context)
         registerMainAPI(RMCProvider())
         registerVideoClickAction(RMCDirectCastAction())
+        registerVideoClickAction(RMCPhoneRelayCastAction())
         openSettings = { owner ->
             (owner as? AppCompatActivity)?.let {
                 if (it.supportFragmentManager.findFragmentByTag("rmc_settings") == null)

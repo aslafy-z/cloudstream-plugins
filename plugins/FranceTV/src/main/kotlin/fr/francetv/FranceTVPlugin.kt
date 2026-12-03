@@ -69,5 +69,6 @@ class FranceTVPlugin : Plugin() {
         FranceTVRuntime.init(context)
         registerMainAPI(FranceTVProvider())
         registerVideoClickAction(FranceTVDirectCastAction())
+        registerVideoClickAction(FranceTVPhoneRelayCastAction())
     }
 }

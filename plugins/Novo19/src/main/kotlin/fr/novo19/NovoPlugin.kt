@@ -53,5 +53,6 @@ class NovoPlugin : Plugin() {
         NovoRuntime.init(context)
         registerMainAPI(NovoProvider())
         registerVideoClickAction(NovoDirectCastAction())
+        registerVideoClickAction(NovoPhoneRelayCastAction())
     }
 }

@@ -58,7 +58,8 @@ internal class M6CastManager(private val context: Context, private val playback:
         fr.m6plus.M6Runtime.clearPlaybackCache()
     }
 
-    suspend fun link(videoId: String, manifestUrl: String): String {
+    /** With [relayMedia], the TV fetches video segments from the phone instead of the CDN. */
+    suspend fun link(videoId: String, manifestUrl: String, relayMedia: Boolean = false): String {
         M6Diagnostics.record(M6Diagnostics.Event.SESSION)
         val address = withContext(Dispatchers.Main) {
             observe()
@@ -89,12 +90,13 @@ internal class M6CastManager(private val context: Context, private val playback:
                 if (peer != address || relay?.isClosed != false) {
                     relay?.close()
                     relay = M6CastRelay(local, address, onEvent = M6Diagnostics::record,
-                        onEvict = fr.m6plus.M6Runtime::forgetPlaybackLink)
+                        onEvict = fr.m6plus.M6Runtime::forgetPlaybackLink, onMediaError = M6Diagnostics::mediaFailed)
                     peer = address
                 }
                 M6Diagnostics.record(M6Diagnostics.Event.REWRITE)
-                relay!!.add(xml, origin) { challenge -> playback.license(videoId, challenge) }.also {
+                relay!!.add(xml, origin, relayMedia) { challenge -> playback.license(videoId, challenge) }.also {
                     M6Diagnostics.record(M6Diagnostics.Event.READY)
+                    if (relayMedia) M6Diagnostics.record(M6Diagnostics.Event.MEDIA_RELAY_ON)
                 }
             }
         }

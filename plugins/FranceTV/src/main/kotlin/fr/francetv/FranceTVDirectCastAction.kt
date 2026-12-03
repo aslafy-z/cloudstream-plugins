@@ -12,9 +12,22 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Sends LOAD explicitly, independently of the host's cached links and Cast launch helper. */
-class FranceTVDirectCastAction : VideoClickAction() {
-    override val name = txt("france.tv direct Chromecast (relay)")
+/** The TV fetches video segments from the CDN; the phone relays the manifest and licenses. */
+class FranceTVDirectCastAction : FranceTVCastAction(relayMedia = false, "france.tv direct Chromecast (relay)")
+
+/**
+ * The TV fetches video segments from the phone too, for a TV the CDN refuses although the phone
+ * plays: a CDN can bind its links to the address that resolved them, which a TV on another
+ * network (a hotel's) does not share.
+ */
+class FranceTVPhoneRelayCastAction : FranceTVCastAction(relayMedia = true, "france.tv Chromecast (video via phone)")
+
+/**
+ * Sends LOAD explicitly, independently of the host's cached links and Cast launch helper.
+ * CloudStream identifies an action by its class, so each variant is a subclass.
+ */
+abstract class FranceTVCastAction(private val relayMedia: Boolean, label: String) : VideoClickAction() {
+    override val name = txt(label)
     override fun shouldShow(context: Context?, video: ResultEpisode?): Boolean = context != null && video?.apiName == "france.tv"
 
     override suspend fun runAction(context: Context?, video: ResultEpisode, result: LinkLoadingResult, index: Int?) {
@@ -26,9 +39,10 @@ class FranceTVDirectCastAction : VideoClickAction() {
             } ?: throw ErrorLoadingException("Stop native Cast, then connect CloudStream to the TV using its Chromecast button.")
         }
         val playback = FranceTVRuntime.playback(video.data)
+        if (relayMedia && playback.license == null) throw ErrorLoadingException("france.tv video via phone applies to protected replays only. Use france.tv direct Chromecast (relay).")
         try {
             // Unprotected replays use tokenized CDN URLs and go to the TV directly; only Widevine needs the relay.
-            val url = if (playback.license == null) playback.url else FranceTVRuntime.cast.link(playback)
+            val url = if (playback.license == null) playback.url else FranceTVRuntime.cast.link(playback, relayMedia)
             withContext(Dispatchers.Main) {
                 check(CastContext.getSharedInstance(activity).sessionManager.currentCastSession === session) {
                     "The Chromecast session has changed."

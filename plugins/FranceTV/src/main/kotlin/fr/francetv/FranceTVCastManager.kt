@@ -50,7 +50,8 @@ internal class FranceTVCastManager(private val context: Context) {
         stop()
     }
 
-    suspend fun link(stream: FTVPlayback): String {
+    /** With [relayMedia], the TV fetches video segments from the phone instead of the CDN. */
+    suspend fun link(stream: FTVPlayback, relayMedia: Boolean = false): String {
         val license = checkNotNull(stream.license) { "This france.tv replay is not protected." }
         check(stream.dash) { "Encrypted HLS is not supported by this plugin." }
         val address = withContext(Dispatchers.Main) {
@@ -79,10 +80,11 @@ internal class FranceTVCastManager(private val context: Context) {
                 check(generation == expected && connected) { "The Chromecast session has ended. Reconnect to Cast." }
                 if (peer != address || relay?.isClosed != false) {
                     relay?.close()
-                    relay = FranceTVCastRelay(local, address, onEvict = FranceTVRuntime::forgetPlaybackLink)
+                    relay = FranceTVCastRelay(local, address, onEvict = FranceTVRuntime::forgetPlaybackLink,
+                        mediaUserAgent = FranceTVClient.USER_AGENT)
                     peer = address
                 }
-                relay!!.add(xml, origin, FranceTVCastLicense(license, stream.headers)::request)
+                relay!!.add(xml, origin, relayMedia, FranceTVCastLicense(license, stream.headers)::request)
             }
         }
     }

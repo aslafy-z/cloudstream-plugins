@@ -28,7 +28,10 @@ The episode menu offers two actions:
 | Action | Usage |
 | --- | --- |
 | **M6+ direct Chromecast (relay)** | Connect using CloudStream's Cast button first. Keep the app open and the phone on the TV's network: the phone relays the manifest and licenses, while the TV downloads video segments directly. |
+| **M6+ Chromecast (video via phone)** | The phone also downloads the video segments and sends them to the TV. Use it when the direct action loads but never plays, for example on a hotel TV on its own network. |
 | **M6+ native Chromecast (with ads)** | Select the TV and a profile if prompted. The official M6+ player handles playback and advertisements. Stop this session before returning to the relay. |
+
+**Video via phone** is for a TV the CDN refuses although the phone plays: a CDN can bind its links to the address that resolved them, and a TV that reaches the internet through another address does not share it. It costs the phone's bandwidth and battery, and the phone must stay on with CloudStream open.
 
 CloudStream's standard **Cast episode** and **Cast mirror** actions have an episode-index bug on some later seasons. The [upstream fix](https://github.com/recloudstream/cloudstream/pull/3275) ships in the [CloudStream pre-release](https://github.com/recloudstream/cloudstream/releases/tag/pre-release). The plugin's direct action works independently of that host bug.
 

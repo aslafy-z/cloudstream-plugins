@@ -53,5 +53,6 @@ class TV5Plugin : Plugin() {
         TV5Runtime.init(context)
         registerMainAPI(TV5Provider())
         registerVideoClickAction(TV5DirectCastAction())
+        registerVideoClickAction(TV5PhoneRelayCastAction())
     }
 }

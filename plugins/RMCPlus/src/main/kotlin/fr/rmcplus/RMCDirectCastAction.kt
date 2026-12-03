@@ -12,9 +12,22 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Sends LOAD explicitly, independently of the host's cached links and Cast launch helper. */
-class RMCDirectCastAction : VideoClickAction() {
-    override val name = txt("RMC+ direct Chromecast (relay)")
+/** The TV fetches video segments from the CDN; the phone relays the manifest and licenses. */
+class RMCDirectCastAction : RMCCastAction(relayMedia = false, "RMC+ direct Chromecast (relay)")
+
+/**
+ * The TV fetches video segments from the phone too, for a TV the CDN refuses although the phone
+ * plays: a CDN can bind its links to the address that resolved them, which a TV on another
+ * network (a hotel's) does not share.
+ */
+class RMCPhoneRelayCastAction : RMCCastAction(relayMedia = true, "RMC+ Chromecast (video via phone)")
+
+/**
+ * Sends LOAD explicitly, independently of the host's cached links and Cast launch helper.
+ * CloudStream identifies an action by its class, so each variant is a subclass.
+ */
+abstract class RMCCastAction(private val relayMedia: Boolean, label: String) : VideoClickAction() {
+    override val name = txt(label)
     override fun shouldShow(context: Context?, video: ResultEpisode?): Boolean = context != null && video?.apiName == "RMC+"
 
     override suspend fun runAction(context: Context?, video: ResultEpisode, result: LinkLoadingResult, index: Int?) {
@@ -31,8 +44,9 @@ class RMCDirectCastAction : VideoClickAction() {
             catch (error: CancellationException) { throw error }
             catch (error: RMCException) { throw ErrorLoadingException(error.message ?: "RMC+ playback unavailable.") }
         RMCRuntime.requireCastable(stream)
+        if (relayMedia && !RMCCastRoute.relayed(stream)) throw ErrorLoadingException("RMC+ video via phone applies to protected replays only. Use RMC+ direct Chromecast (relay).")
         try {
-            val url = RMCRuntime.castUrl(stream)
+            val url = RMCRuntime.castUrl(stream, relayMedia)
             withContext(Dispatchers.Main) {
                 check(CastContext.getSharedInstance(activity).sessionManager.currentCastSession === session) {
                     "The Chromecast session has changed."

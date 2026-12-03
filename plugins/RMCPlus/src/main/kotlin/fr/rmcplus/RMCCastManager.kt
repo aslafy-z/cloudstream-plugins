@@ -61,7 +61,8 @@ internal class RMCCastManager(private val context: Context) {
         if (connected) RMCDiagnostics.record(RMCDiagnostics.Cast.CONNECTED)
     }
 
-    suspend fun link(stream: RMCStream): String {
+    /** With [relayMedia], the TV fetches video segments from the phone instead of the CDN. */
+    suspend fun link(stream: RMCStream, relayMedia: Boolean = false): String {
         require(RMCCastRoute.relayed(stream)) { "The RMC+ replay is not protected." }
         val token = stream.token!!
         RMCDiagnostics.record(RMCDiagnostics.Cast.SESSION)
@@ -94,12 +95,13 @@ internal class RMCCastManager(private val context: Context) {
                 if (peer != address || relay?.isClosed != false) {
                     relay?.close()
                     relay = RMCCastRelay(local, address, onEvent = RMCDiagnostics::record,
-                        onEvict = RMCRuntime::forgetPlaybackLink)
+                        onEvict = RMCRuntime::forgetPlaybackLink, onMediaError = RMCDiagnostics::mediaFailed)
                     peer = address
                 }
                 RMCDiagnostics.record(RMCDiagnostics.Cast.REWRITE)
-                relay!!.add(xml, origin, RMCCastLicense(token)::request).also {
+                relay!!.add(xml, origin, relayMedia, RMCCastLicense(token)::request).also {
                     RMCDiagnostics.record(RMCDiagnostics.Cast.READY)
+                    if (relayMedia) RMCDiagnostics.record(RMCDiagnostics.Cast.MEDIA_RELAY_ON)
                 }
             }
         }

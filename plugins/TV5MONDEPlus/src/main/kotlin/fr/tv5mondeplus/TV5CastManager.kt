@@ -51,7 +51,8 @@ internal class TV5CastManager(private val context: Context) {
     }
 
     /** Returns a relay manifest URL for a Widevine stream; unprotected streams need no relay. */
-    suspend fun link(stream: TV5Stream): String {
+    /** With [relayMedia], the TV fetches video segments from the phone instead of the CDN. */
+    suspend fun link(stream: TV5Stream, relayMedia: Boolean = false): String {
         val license = stream.license ?: return stream.url
         val address = withContext(Dispatchers.Main) {
             observe()
@@ -81,7 +82,7 @@ internal class TV5CastManager(private val context: Context) {
                     relay = TV5CastRelay(local, address, onEvict = TV5Runtime::forgetPlaybackLink)
                     peer = address
                 }
-                relay!!.add(xml, origin, TV5CastLicense(license)::request)
+                relay!!.add(xml, origin, relayMedia, TV5CastLicense(license)::request)
             }
         }
     }

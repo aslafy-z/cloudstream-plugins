@@ -41,11 +41,13 @@ internal object M6Diagnostics {
         FETCH("Fetch manifest"),
         REWRITE("Prepare relayed manifest"),
         READY("Relay link ready"),
+        MEDIA_RELAY_ON("Video relayed through the phone"),
         LOAD_SENT("Playback command sent"),
         LOAD_ACCEPTED("Command accepted by TV"),
         MANIFEST("Manifest requested by TV"),
         LICENSE("License requested by TV"),
         LICENSE_OK("License sent to TV"),
+        MEDIA_RELAYED("Video sent to TV"),
         LICENSE_FAILED("License request failed"),
         PEER_REJECTED("Relay connection rejected: unexpected device"),
         STOPPED("Relay stopped"),
@@ -73,6 +75,10 @@ internal object M6Diagnostics {
     }
 
     fun rejected(status: Int) { buffer.append("[Cast] Command rejected (code $status)") }
+
+    /** A relayed segment the CDN refused ([status]) or that could not be fetched (null). */
+    fun mediaFailed(status: Int?) =
+        buffer.append("[Cast] Relay video segment: failed" + if (status == null) " (network)" else " (HTTP $status)")
 
     fun failure(operation: Operation, error: Exception) {
         val reason = when (error) {
