@@ -26,7 +26,8 @@ internal object TF1Diagnostics {
         SEARCH_PROGRAMS("Search", "Search programmes"),
         SEARCH_VIDEOS("Search", "Search replays"),
         PLAYBACK("Playback", "Resolve replay"),
-        LICENSE("License", "Request Widevine license")
+        LICENSE("License", "Request Widevine license"),
+        MEDIA("Cast", "Relay video segment")
     }
 
     enum class Event(val label: String, val area: String) {
@@ -51,11 +52,13 @@ internal object TF1Diagnostics {
         FETCH("Fetch manifest", "Cast"),
         REWRITE("Prepare relayed manifest", "Cast"),
         READY("Relay link ready", "Cast"),
+        MEDIA_RELAY_ON("Video relayed through the phone", "Cast"),
         LOAD_SENT("Playback command sent", "Cast"),
         LOAD_ACCEPTED("Command accepted by TV", "Cast"),
         MANIFEST("Manifest requested by TV", "Cast"),
         LICENSE("License requested by TV", "Cast"),
         CAST_LICENSE_OK("License sent to TV", "Cast"),
+        MEDIA_RELAYED("Video sent to TV", "Cast"),
         LICENSE_FAILED("License request failed", "Cast"),
         PEER_REJECTED("Relay connection rejected: unexpected device", "Cast"),
         STOPPED("Relay stopped", "Cast")

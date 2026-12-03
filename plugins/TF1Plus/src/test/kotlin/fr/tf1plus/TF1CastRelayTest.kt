@@ -1,6 +1,9 @@
 package fr.tf1plus
 
 
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okio.Buffer
 import org.junit.Assert.*
 import org.junit.Test
 import java.net.HttpURLConnection
@@ -10,8 +13,9 @@ import java.net.URL
 
 class TF1CastRelayTest {
     private val localhost = InetAddress.getByName("127.0.0.1")
-    private fun request(url: String, method: String = "GET", body: ByteArray? = null): Pair<Int, ByteArray> {
+    private fun request(url: String, method: String = "GET", body: ByteArray? = null, range: String? = null): Pair<Int, ByteArray> {
         val http = URL(url).openConnection() as HttpURLConnection
+        if (range != null) http.setRequestProperty("Range", range)
         http.connectTimeout = 2000
         http.readTimeout = 2000
         http.requestMethod = method
@@ -106,6 +110,69 @@ class TF1CastRelayTest {
                 socket.getOutputStream().write("POST ${url.path.replace("manifest.mpd", "license")} HTTP/1.1\r\nHost: localhost\r\nContent-Length: 65537\r\n\r\n".toByteArray())
                 assertTrue(socket.getInputStream().bufferedReader().readLine().startsWith("HTTP/1.1 413"))
             }
+        }
+    }
+
+    private fun rawStatus(url: URL, path: String): String = Socket(localhost, url.port).use { socket ->
+        socket.soTimeout = 2000
+        socket.getOutputStream().write("GET $path HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
+        socket.getInputStream().bufferedReader().readLine()
+    }
+
+    @Test fun `relayed segments are streamed from the CDN directory with their range`() {
+        MockWebServer().use { cdn ->
+            val segment = ByteArray(200_000) { it.toByte() }
+            cdn.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Type", "video/mp4")
+                .setHeader("Content-Range", "bytes 0-199999/400000").setBody(Buffer().write(segment)))
+            val events = java.util.concurrent.CopyOnWriteArrayList<TF1Diagnostics.Event>()
+            TF1CastRelay(localhost, localhost, onEvent = { events += it }).use { relay ->
+                val origin = cdn.url("/jwt-token/prod/vod/dash.mpd").toString()
+                val url = relay.add(castManifest, origin, relayMedia = true) { it }
+                val manifest = request(url).second.toString(Charsets.UTF_8)
+                val media = url.replace("manifest.mpd", "media/")
+                assertTrue(manifest.contains("<BaseURL>$media</BaseURL>"))
+                assertFalse(manifest.contains("jwt-token"))
+                val (status, body) = request(media + "track-7.m4s?v=1", range = "bytes=0-199999")
+                assertEquals(206, status)
+                assertArrayEquals(segment, body)
+                val upstream = cdn.takeRequest()
+                assertEquals("/jwt-token/prod/vod/track-7.m4s?v=1", upstream.path)
+                assertEquals("bytes=0-199999", upstream.getHeader("Range"))
+                assertTrue(events.contains(TF1Diagnostics.Event.MEDIA_RELAYED))
+            }
+        }
+    }
+
+    @Test fun `relayed segment paths cannot leave the CDN directory`() {
+        MockWebServer().use { cdn ->
+            TF1CastRelay(localhost, localhost).use { relay ->
+                val url = URL(relay.add(castManifest, cdn.url("/token/vod/dash.mpd").toString(), relayMedia = true) { it })
+                val media = url.path.replace("manifest.mpd", "media/")
+                for (escape in listOf("../dash.mpd", "a/../../x", "%2e%2e/x", "/etc/passwd", "//other.test/x", "a\\..\\x")) {
+                    assertTrue(escape, rawStatus(url, media + escape).startsWith("HTTP/1.1 400"))
+                }
+                assertEquals(0, cdn.requestCount)
+            }
+        }
+    }
+
+    @Test fun `refused segments keep their status and are reported once without the URL`() {
+        MockWebServer().use { cdn ->
+            repeat(2) { cdn.enqueue(MockResponse().setResponseCode(403)) }
+            val errors = java.util.concurrent.CopyOnWriteArrayList<Exception>()
+            TF1CastRelay(localhost, localhost, onMediaError = { errors += it }).use { relay ->
+                val url = relay.add(castManifest, cdn.url("/token/vod/dash.mpd").toString(), relayMedia = true) { it }
+                repeat(2) { assertEquals(403, request(url.replace("manifest.mpd", "media/init.mp4")).first) }
+                assertEquals(1, errors.size)
+                assertEquals(403, (errors.single() as TF1HttpException).status)
+            }
+        }
+    }
+
+    @Test fun `sessions that do not relay media expose no media path`() {
+        TF1CastRelay(localhost, localhost).use { relay ->
+            val url = relay.add(castManifest, "https://cdn.test/dash.mpd") { it }
+            assertEquals(404, request(url.replace("manifest.mpd", "media/init.mp4")).first)
         }
     }
 }

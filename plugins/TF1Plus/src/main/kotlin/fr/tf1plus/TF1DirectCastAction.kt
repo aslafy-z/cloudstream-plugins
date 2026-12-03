@@ -12,9 +12,21 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Sends LOAD explicitly, independently of the host's cached links and Cast launch helper. */
-class TF1DirectCastAction : VideoClickAction() {
-    override val name = txt("TF1+ direct Chromecast (relay)")
+/** The TV fetches video segments from TF1's CDN; the phone relays the manifest and licenses. */
+class TF1DirectCastAction : TF1CastAction(relayMedia = false, "TF1+ direct Chromecast (relay)")
+
+/**
+ * The TV fetches video segments from the phone too. TF1's CDN links are bound to the IP that
+ * resolved them, so a TV on another network than the phone (a hotel's) is refused by the CDN.
+ */
+class TF1PhoneRelayCastAction : TF1CastAction(relayMedia = true, "TF1+ Chromecast (video via phone)")
+
+/**
+ * Sends LOAD explicitly, independently of the host's cached links and Cast launch helper.
+ * CloudStream identifies an action by its class, so each variant is a subclass.
+ */
+abstract class TF1CastAction(private val relayMedia: Boolean, label: String) : VideoClickAction() {
+    override val name = txt(label)
     override fun shouldShow(context: Context?, video: ResultEpisode?): Boolean = context != null && video?.apiName == "TF1+"
 
     override suspend fun runAction(context: Context?, video: ResultEpisode, result: LinkLoadingResult, index: Int?) {
@@ -29,7 +41,7 @@ class TF1DirectCastAction : VideoClickAction() {
         try {
             TF1Diagnostics.record(TF1Diagnostics.Event.PREPARING)
             val playback = withContext(Dispatchers.IO) { TF1Runtime.playback.resolve(video.data) }
-            val url = TF1Runtime.cast.link(playback)
+            val url = TF1Runtime.cast.link(playback, relayMedia)
             withContext(Dispatchers.Main) {
                 check(CastContext.getSharedInstance(activity).sessionManager.currentCastSession === session) {
                     "The Chromecast session has changed."

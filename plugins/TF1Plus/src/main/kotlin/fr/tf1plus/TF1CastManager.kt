@@ -56,7 +56,8 @@ internal class TF1CastManager(private val context: Context) {
         fr.tf1plus.TF1Runtime.clearPlaybackCache()
     }
 
-    suspend fun link(stream: TF1Stream): String {
+    /** With [relayMedia], the TV fetches video segments from the phone instead of TF1's CDN. */
+    suspend fun link(stream: TF1Stream, relayMedia: Boolean = false): String {
         TF1Diagnostics.record(TF1Diagnostics.Event.SESSION)
         val address = withContext(Dispatchers.Main) {
             observe()
@@ -87,12 +88,14 @@ internal class TF1CastManager(private val context: Context) {
                 if (peer != address || relay?.isClosed != false) {
                     relay?.close()
                     relay = TF1CastRelay(local, address, onEvent = TF1Diagnostics::record,
-                        onEvict = TF1Runtime::forgetPlaybackLink)
+                        onEvict = TF1Runtime::forgetPlaybackLink,
+                        onMediaError = { TF1Diagnostics.failure(TF1Diagnostics.Operation.MEDIA, it) })
                     peer = address
                 }
                 TF1Diagnostics.record(TF1Diagnostics.Event.REWRITE)
-                relay!!.add(xml, origin, TF1CastLicense(stream)::request).also {
+                relay!!.add(xml, origin, relayMedia, TF1CastLicense(stream)::request).also {
                     TF1Diagnostics.record(TF1Diagnostics.Event.READY)
+                    if (relayMedia) TF1Diagnostics.record(TF1Diagnostics.Event.MEDIA_RELAY_ON)
                 }
             }
         }

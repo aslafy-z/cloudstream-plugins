@@ -24,11 +24,14 @@ Credentials and sessions are encrypted using Android Keystore. Saved sessions ar
 
 ## Chromecast
 
-The episode menu offers one action:
+The episode menu offers two actions. Connect using CloudStream's Cast button first, and keep the app open and the phone on the TV's network.
 
 | Action | Usage |
 | --- | --- |
-| **TF1+ direct Chromecast (relay)** | Connect using CloudStream's Cast button first. Keep the app open and the phone on the TV's network: the phone relays the manifest and licenses, while the TV downloads video segments directly. |
+| **TF1+ direct Chromecast (relay)** | The phone relays the manifest and licenses, while the TV downloads video segments directly from TF1. |
+| **TF1+ Chromecast (video via phone)** | The phone also downloads the video segments and sends them to the TV. Use it when the direct action loads but never plays, typically on a hotel's TV. |
+
+TF1's CDN links are bound to the public IP address that resolved them, which is the phone's. A TV that reaches the internet through another address, such as a hotel TV on its own network, is refused by the CDN: its diagnostics show **Manifest requested by TV** repeating with no **License requested by TV**. **Video via phone** avoids this at the cost of the phone's bandwidth and battery.
 
 CloudStream's standard **Cast episode** and **Cast mirror** actions also receive relay links. Some versions have an episode-index bug on later seasons. The [upstream fix](https://github.com/recloudstream/cloudstream/pull/3275) ships in the [CloudStream pre-release](https://github.com/recloudstream/cloudstream/releases/tag/pre-release). The plugin's direct action works independently of that host bug.
 
@@ -58,6 +61,8 @@ The standard Cast receiver plays the same Widevine DASH stream as the local play
 3. The manifest retains its CDN address in `BaseURL` and advertises a local license URL through `dashif:Laurl` and `ms:laurl`.
 4. Each CDM request is forwarded to the resolved license endpoint. License headers are restricted to that exact endpoint; redirects are rejected.
 5. Chromecast acquires the license and decrypts the content using its own Widevine CDM.
+
+With **video via phone**, the manifest's segment references point at the relay instead of the CDN, and the relay streams each segment from the manifest's CDN directory, forwarding byte ranges. A reference outside that directory is refused, in the manifest and in the TV's requests. The diagnostics record the first segment sent to the TV and the first one TF1 refuses, with its HTTP status.
 
 The relay binds to the network interface used to reach the TV and accepts only the connected TV and the phone itself. Session paths use random identifiers and contain no account tokens. Request bodies are limited to 64 KiB, headers and connections are bounded, and sessions expire after six hours without requests. Ending the Cast session, changing accounts or unloading the plugin closes the server.
 

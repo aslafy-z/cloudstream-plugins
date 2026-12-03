@@ -72,6 +72,7 @@ class TF1PlusPlugin : Plugin() {
         TF1Runtime.init(context)
         registerMainAPI(TF1PlusProvider())
         registerVideoClickAction(TF1DirectCastAction())
+        registerVideoClickAction(TF1PhoneRelayCastAction())
         openSettings = { settingsContext ->
             (settingsContext as? AppCompatActivity)?.let { activity ->
                 if (activity.supportFragmentManager.findFragmentByTag("tf1plus_settings") == null) {
