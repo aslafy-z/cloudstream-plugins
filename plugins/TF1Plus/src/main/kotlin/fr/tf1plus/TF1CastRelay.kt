@@ -33,6 +33,8 @@ internal class TF1CastRelay(
     private val onEvict: (String) -> Unit = {},
     /** Receives the HTTP status of each relayed session's first failed segment, or null for a network error. */
     private val onMediaError: (Int?) -> Unit = {},
+    /** Sent with relayed segment requests, for a CDN that expects the client the manifest was fetched with. */
+    private val mediaUserAgent: String? = null,
     private val media: OkHttpClient = defaultMediaClient,
 ) : Closeable {
     private class Session(
@@ -157,6 +159,7 @@ internal class TF1CastRelay(
         if (!upstream.startsWith(mediaBase)) return reply(socket, 400)
         val request = Request.Builder().url(upstream).apply {
             if (head) head()
+            mediaUserAgent?.let { header("User-Agent", it) }
             if (range != null && RANGE.matches(range)) header("Range", range)
         }.build()
         val response = try { media.newCall(request).execute() } catch (_: IOException) {
@@ -174,11 +177,11 @@ internal class TF1CastRelay(
             }
             val type = response.header("Content-Type")?.takeIf { MIME.matches(it) } ?: "application/octet-stream"
             val length = response.body?.contentLength()?.takeIf { it >= 0 }
+            if (session.mediaRelayed.compareAndSet(false, true)) onEvent(TF1Diagnostics.Event.MEDIA_RELAYED)
             val out = socket.getOutputStream()
             out.write(head(response.code, type, length, extra).toByteArray(Charsets.US_ASCII))
             if (!head) response.body?.byteStream()?.use { it.copyTo(out, 64 * 1024) }
             out.flush()
-            if (session.mediaRelayed.compareAndSet(false, true)) onEvent(TF1Diagnostics.Event.MEDIA_RELAYED)
         }
     }
 
