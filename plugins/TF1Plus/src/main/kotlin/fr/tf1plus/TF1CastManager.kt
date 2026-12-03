@@ -89,7 +89,8 @@ internal class TF1CastManager(private val context: Context) {
                     relay?.close()
                     relay = TF1CastRelay(local, address, onEvent = TF1Diagnostics::record,
                         onEvict = TF1Runtime::forgetPlaybackLink,
-                        onMediaError = { TF1Diagnostics.failure(TF1Diagnostics.Operation.MEDIA, it) })
+                        onMediaError = { status -> TF1Diagnostics.failure(TF1Diagnostics.Operation.MEDIA,
+                            if (status == null) java.io.IOException() else TF1HttpException(status)) })
                     peer = address
                 }
                 TF1Diagnostics.record(TF1Diagnostics.Event.REWRITE)

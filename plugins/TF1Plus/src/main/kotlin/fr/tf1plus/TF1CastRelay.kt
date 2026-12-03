@@ -31,8 +31,8 @@ internal class TF1CastRelay(
     private val onEvent: (TF1Diagnostics.Event) -> Unit = {},
     /** Receives the manifest URL of a session dropped to make room, so cached links to it can be invalidated. */
     private val onEvict: (String) -> Unit = {},
-    /** Receives the first failed segment of each relayed session, without its URL. */
-    private val onMediaError: (Exception) -> Unit = {},
+    /** Receives the HTTP status of each relayed session's first failed segment, or null for a network error. */
+    private val onMediaError: (Int?) -> Unit = {},
     private val media: OkHttpClient = defaultMediaClient,
 ) : Closeable {
     private class Session(
@@ -159,13 +159,13 @@ internal class TF1CastRelay(
             if (head) head()
             if (range != null && RANGE.matches(range)) header("Range", range)
         }.build()
-        val response = try { media.newCall(request).execute() } catch (error: IOException) {
-            if (session.mediaFailed.compareAndSet(false, true)) onMediaError(error)
+        val response = try { media.newCall(request).execute() } catch (_: IOException) {
+            if (session.mediaFailed.compareAndSet(false, true)) onMediaError(null)
             return reply(socket, 502)
         }
         response.use {
             if (response.code !in setOf(200, 206)) {
-                if (session.mediaFailed.compareAndSet(false, true)) onMediaError(TF1HttpException(response.code))
+                if (session.mediaFailed.compareAndSet(false, true)) onMediaError(response.code)
                 return reply(socket, if (response.code in 400..599) response.code else 502)
             }
             val extra = buildString {

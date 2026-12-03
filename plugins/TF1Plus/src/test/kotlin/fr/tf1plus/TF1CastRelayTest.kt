@@ -159,12 +159,12 @@ class TF1CastRelayTest {
     @Test fun `refused segments keep their status and are reported once without the URL`() {
         MockWebServer().use { cdn ->
             repeat(2) { cdn.enqueue(MockResponse().setResponseCode(403)) }
-            val errors = java.util.concurrent.CopyOnWriteArrayList<Exception>()
+            val errors = java.util.concurrent.CopyOnWriteArrayList<Int?>()
             TF1CastRelay(localhost, localhost, onMediaError = { errors += it }).use { relay ->
                 val url = relay.add(castManifest, cdn.url("/token/vod/dash.mpd").toString(), relayMedia = true) { it }
                 repeat(2) { assertEquals(403, request(url.replace("manifest.mpd", "media/init.mp4")).first) }
                 assertEquals(1, errors.size)
-                assertEquals(403, (errors.single() as TF1HttpException).status)
+                assertEquals(403, errors.single())
             }
         }
     }
